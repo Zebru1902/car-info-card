@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 – 2026-12-13
+
+- New, optional: lock state at the top right ("Locked" / "Unlocked"), from a lock entity, a lock binary_sensor or a text sensor
+- New, optional: age of the car data at the top right (e.g. "5 min ago", refreshed every minute; the exact time as tooltip), from a timestamp sensor or the time Home Assistant last received any sensor of the car
+- The device scan finds both automatically; the charging cable lock, child lock, windows or boot are not taken as the car's lock
+
 ## 0.4.4 – 2026-11-17
 
 - The card is in the default Marketplace (HACS) catalog

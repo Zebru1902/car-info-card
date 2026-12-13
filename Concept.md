@@ -27,6 +27,8 @@ The card only needs numeric and state sensors as vehicle integrations usually pr
 | Fuel level (combustion, hybrid) | `sensor.my_car_fuel_level` | % or L (then `fuel_capacity`) |
 | Fuel range, total range | `sensor.my_car_fuel_range` | km |
 | Next service, oil level, outside temperature | `sensor.my_car_next_service` | km / % / °C |
+| Central locking | `lock.my_car_door_lock` | `locked` / `unlocked` (or a lock `binary_sensor`) |
+| Last update | `sensor.my_car_last_update` | timestamp |
 
 Charging states used by at least one common integration: `charging`, `connect_cable`, `ready_for_charging`, `conserving`, `discharging`, `charging_interrupted`. By default only `charging` counts as charging (option `charging_states`). Enum sensors list their possible values in the `options` attribute; the editor offers them for selection.
 
@@ -46,7 +48,7 @@ Checked on 2026-11-11 at https://contributors.home-assistant.io/marketplace/ (re
 3. Test in a real Home Assistant during a charging session.
 4. README, `hacs.json`, release, catalog entry. ✅ (in the default catalog via hacs/default#14154)
 
-## Status (version 0.4.4)
+## Status (version 0.5.0)
 - Released on GitHub and in the default Marketplace/HACS catalog (hacs/default#14154).
 - Tested in a real Home Assistant: one electric car (unplugged and while charging AC; editor, device scan) and one combustion car of another integration (all entities detected automatically).
 - Open: DC charging (higher bolt levels), a plug-in hybrid in a real Home Assistant.
