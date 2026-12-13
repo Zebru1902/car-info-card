@@ -119,6 +119,12 @@
     }
     states[P + "licence_plate"] = { entity_id: P + "licence_plate", state: "AB-CD 123",
       attributes: { friendly_name: "My car Licence plate" } };
+    // Central locking and the time the car last sent data (5 minutes ago)
+    states["lock.my_car_door_lock"] = { entity_id: "lock.my_car_door_lock", state: "locked",
+      attributes: { friendly_name: "My car Door lock" } };
+    states[P + "last_update"] = { entity_id: P + "last_update",
+      state: new Date(Date.now() - 5 * 60000).toISOString(),
+      attributes: { friendly_name: "My car Last update", device_class: "timestamp", icon: "mdi:update" } };
     // Other devices, so the device filter in the editor has something to hide
     states["sensor.wallbox_power"] = { entity_id: "sensor.wallbox_power", state: "0.0",
       attributes: { friendly_name: "Wallbox Power", unit_of_measurement: "kW", device_class: "power", icon: "mdi:ev-station" } };
@@ -159,7 +165,7 @@
     };
     const entities = {};
     for (const id of Object.keys(states)) {
-      const device_id = id.startsWith(P) ? "dev_car" : id.startsWith("sensor.wallbox") ? "dev_wallbox"
+      const device_id = id.startsWith(P) || id === "lock.my_car_door_lock" ? "dev_car" : id.startsWith("sensor.wallbox") ? "dev_wallbox"
         : id.startsWith("sensor.robot_vacuum") ? "dev_vacuum"
         : id.startsWith("sensor.petrol_car") ? "dev_petrol"
         : id.startsWith("sensor.hybrid_car") ? "dev_hybrid" : null;
@@ -194,6 +200,8 @@
         charging_power: P + "charging_power",
         charging_state: P + "charging_state",
         plate: P + "licence_plate",
+        lock: "lock.my_car_door_lock",
+        last_update: P + "last_update",
       },
       values: [
         { entity: P + "odometer", name: "Odometer" },

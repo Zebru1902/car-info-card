@@ -6,7 +6,7 @@ import {
   DEFAULT_POWER_LEVELS,
   fireEvent,
 } from "./const.js";
-import { localize, browserLanguageString, LANGUAGES } from "./localize.js";
+import { localize, browserLanguageString, LANGUAGES, language } from "./localize.js";
 import { SILHOUETTES, SILHOUETTE_NAMES, DEFAULT_SILHOUETTE } from "./silhouettes.js";
 import { suggestSetup, PURPOSES } from "./suggest.js";
 import { splitValues } from "./layout.js";
@@ -18,6 +18,14 @@ const UNAVAILABLE = ["unknown", "unavailable", "none", ""];
 const BAT = { x: 12, y: 12, w: 180, h: 76, gap: 6, segments: 5 };
 
 const DRIVES = ["electric", "combustion", "hybrid"];
+
+// Material Design Icons (Apache 2.0): lock, lock-open-variant, clock-outline
+const PATH_LOCK =
+  "M12,17A2,2 0 0,0 14,15C14,13.89 13.1,13 12,13A2,2 0 0,0 10,15A2,2 0 0,0 12,17M18,8A2,2 0 0,1 20,10V20A2,2 0 0,1 18,22H6A2,2 0 0,1 4,20V10C4,8.89 4.9,8 6,8H7V6A5,5 0 0,1 12,1A5,5 0 0,1 17,6V8H18M12,3A3,3 0 0,0 9,6V8H15V6A3,3 0 0,0 12,3Z";
+const PATH_LOCK_OPEN =
+  "M18 1C15.24 1 13 3.24 13 6V8H4C2.9 8 2 8.89 2 10V20C2 21.11 2.9 22 4 22H16C17.11 22 18 21.11 18 20V10C18 8.9 17.11 8 16 8H15V6C15 4.34 16.34 3 18 3C19.66 3 21 4.34 21 6V8H23V6C23 3.24 20.76 1 18 1M10 13C11.1 13 12 13.89 12 15C12 16.11 11.11 17 10 17C8.9 17 8 16.11 8 15C8 13.9 8.9 13 10 13Z";
+const PATH_CLOCK =
+  "M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z";
 
 // Fuel pump icon (Material Design Icons, "gas-station", Apache 2.0)
 const PUMP =
@@ -205,13 +213,24 @@ class CarInfoCard extends LitElement {
     const plate = this._stateObj(cfg.entities.plate);
     const showName = cfg.show_name !== false && !!cfg.name;
     const showPlate = cfg.show_plate !== false && this._isAvailable(plate);
+    const lock = this._lockInfo();
+    const updated = this._lastUpdate();
+    const showRight = showPlate || lock || updated;
 
     return html`
       <ha-card>
-        ${showName || showPlate
+        ${showName || showRight
           ? html`<div class="header">
               <span class="name">${showName ? cfg.name : ""}</span>
-              ${showPlate ? html`<span class="plate">${plate.state}</span>` : nothing}
+              ${showRight
+                ? html`<div class="header-right">
+                    <div class="header-row">
+                      ${lock ? this._renderLock(lock) : nothing}
+                      ${showPlate ? html`<span class="plate">${plate.state}</span>` : nothing}
+                    </div>
+                    ${updated ? this._renderUpdated(updated) : nothing}
+                  </div>`
+                : nothing}
             </div>`
           : nothing}
         <div class="layout ${values.length ? "" : "no-values"}">
@@ -247,6 +266,92 @@ class CarInfoCard extends LitElement {
   _batteryStyle() {
     const pos = this._config.image ? SILHOUETTES[DEFAULT_SILHOUETTE].battery : this._silhouette().battery;
     return `left:${pos.left}%;top:${pos.top}%;width:${pos.width}%`;
+  }
+
+  // Lock state from a lock entity, a lock binary_sensor (on = unlocked)
+  // or a text sensor; undefined when no lock entity is set or it is unavailable
+  _lockInfo() {
+    const id = this._config.entities.lock;
+    const s = this._stateObj(id);
+    if (!this._isAvailable(s)) return undefined;
+    const st = String(s.state).toLowerCase();
+    let locked;
+    if (id.startsWith("binary_sensor.")) locked = st === "off";
+    else if (["locked", "closed", "secured", "verriegelt"].includes(st)) locked = true;
+    else if (["unlocked", "open", "unsecured", "entriegelt"].includes(st)) locked = false;
+    const text =
+      locked === true
+        ? this._t("card.locked")
+        : locked === false
+        ? this._t("card.unlocked")
+        : this._formatState(s);
+    return { id, locked, text };
+  }
+
+  _renderLock(lock) {
+    const cls = lock.locked === true ? "locked" : lock.locked === false ? "unlocked" : "";
+    return html`<span class="lock ${cls}" title=${lock.text} @click=${() => this._moreInfo(lock.id)}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d=${lock.locked === false ? PATH_LOCK_OPEN : PATH_LOCK}></path>
+      </svg>
+      <span>${lock.text}</span>
+    </span>`;
+  }
+
+  // When the car data was last updated: a timestamp sensor, otherwise the
+  // time Home Assistant last received the selected entity
+  _lastUpdate() {
+    const s = this._stateObj(this._config.entities.last_update);
+    if (!s) return undefined;
+    let t;
+    if (s.attributes.device_class === "timestamp" || (!s.attributes.unit_of_measurement && isNaN(Number(s.state)))) {
+      t = Date.parse(s.state);
+    }
+    if (!Number.isFinite(t)) t = Date.parse(s.last_reported || s.last_updated || s.last_changed);
+    return Number.isFinite(t) ? new Date(t) : undefined;
+  }
+
+  _renderUpdated(date) {
+    const lang = language(this.hass, this._config.language);
+    let rel;
+    let abs;
+    const sec = Math.round((date.getTime() - Date.now()) / 1000);
+    const [value, unit] =
+      Math.abs(sec) < 45
+        ? [0, "second"]
+        : Math.abs(sec) < 3600
+        ? [Math.round(sec / 60), "minute"]
+        : Math.abs(sec) < 86400
+        ? [Math.round(sec / 3600), "hour"]
+        : [Math.round(sec / 86400), "day"];
+    try {
+      rel = new Intl.RelativeTimeFormat(lang, { numeric: "auto", style: "short" }).format(value, unit);
+      abs = date.toLocaleString(lang);
+    } catch (e) {
+      rel = new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" }).format(value, unit);
+      abs = date.toLocaleString();
+    }
+    return html`<div
+      class="updated"
+      title=${this._t("card.updated_at", { time: abs })}
+      @click=${() => this._moreInfo(this._config.entities.last_update)}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${PATH_CLOCK}></path></svg>
+      <span>${rel}</span>
+    </div>`;
+  }
+
+  // Refresh the "x min ago" text once a minute
+  connectedCallback() {
+    super.connectedCallback();
+    this._timer = setInterval(() => {
+      if (this._config && this._config.entities && this._config.entities.last_update) this.requestUpdate();
+    }, 60000);
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    clearInterval(this._timer);
   }
 
   _renderStatus(level) {
@@ -513,6 +618,55 @@ class CarInfoCard extends LitElement {
       .name {
         font-size: 1.25rem;
         font-weight: 500;
+      }
+      .header-right {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        min-width: 0;
+      }
+      .header-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 6px 8px;
+      }
+      .lock {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        padding: 2px 8px 2px 6px;
+        border-radius: 999px;
+        border: 1px solid currentColor;
+        color: var(--cic-secondary);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .lock.locked {
+        color: var(--success-color, #43a047);
+      }
+      .lock.unlocked {
+        color: var(--error-color, #db4437);
+      }
+      .lock svg,
+      .updated svg {
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
+        flex: none;
+      }
+      .updated {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.8rem;
+        color: var(--cic-secondary);
+        cursor: pointer;
+        white-space: nowrap;
       }
       .plate {
         font-family: var(--code-font-family, monospace);

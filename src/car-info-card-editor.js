@@ -61,6 +61,8 @@ const ENTITY_SCHEMA = [
   { name: "charging_power", selector: { entity: { filter: { domain: "sensor" } } } },
   { name: "charging_state", selector: { entity: { filter: { domain: ["sensor", "binary_sensor"] } } } },
   { name: "plate", selector: { entity: {} } },
+  { name: "lock", selector: { entity: { filter: { domain: ["lock", "binary_sensor", "sensor"] } } } },
+  { name: "last_update", selector: { entity: { filter: { domain: "sensor" } } } },
 ];
 
 const powerField = (name) => ({

@@ -227,7 +227,9 @@ try {
 
     await field(0, "show_name").uncheck();
     assert.equal((await cfg()).show_name, false);
-    assert.equal(await page.locator("car-info-card .header").count(), 0);
+    // lock state and data age keep the header
+    assert.deepEqual(await header(), { name: "", plate: null });
+    assert.equal(await page.locator("car-info-card .header .lock").count(), 1);
 
     await field(0, "show_plate").check();
     assert.deepEqual(await header(), { name: "", plate: "AB-CD 123" });
@@ -236,6 +238,49 @@ try {
     await field(0, "show_name").check();
     assert.equal("show_name" in (await cfg()), false);
     assert.deepEqual(await header(), { name: "My car", plate: "AB-CD 123" });
+  });
+
+  // 7a. Lock state and data age at the top right
+  await step("lock and last update", async () => {
+    const card = page.locator("car-info-card");
+    await page.evaluate(() => window.render({ scenario: "unplugged", theme: "light", width: 560 }));
+    assert.equal(await card.locator(".lock").textContent().then((t) => t.trim()), "Locked");
+    assert.match(await card.locator(".lock").getAttribute("class"), /\blocked\b/);
+    assert.equal(await card.locator(".updated").textContent().then((t) => t.trim()), "5 min. ago");
+    assert.match(await card.locator(".updated").getAttribute("title"), /^Data from /);
+
+    const set = (id, state, attributes = {}, extra = {}) => page.evaluate(async ([i, st, at, ex]) => {
+      const c = document.querySelector("car-info-card");
+      c.hass = { ...c.hass, states: { ...c.hass.states, [i]: { entity_id: i, state: st, attributes: at, ...ex } } };
+      await c.updateComplete;
+    }, [id, state, attributes, extra]);
+    const lockText = () => card.locator(".lock").textContent().then((t) => t.trim());
+    await set("lock.my_car_door_lock", "unlocked");
+    assert.equal(await lockText(), "Unlocked");
+    assert.match(await card.locator(".lock").getAttribute("class"), /unlocked/);
+    // binary_sensor with device class lock: on = unlocked
+    await page.evaluate(() => window.render({ scenario: "unplugged", theme: "light", width: 560,
+      config: { entities: { battery: "sensor.my_car_battery_level", lock: "binary_sensor.my_car_lock",
+        last_update: "sensor.my_car_battery_level" } } }));
+    await set("binary_sensor.my_car_lock", "off", { device_class: "lock" });
+    assert.equal(await lockText(), "Locked");
+    await set("binary_sensor.my_car_lock", "on", { device_class: "lock" });
+    assert.equal(await lockText(), "Unlocked");
+    // any sensor as data age: the time Home Assistant last received it
+    await set("sensor.my_car_battery_level", "35", { unit_of_measurement: "%", device_class: "battery" },
+      { last_reported: new Date(Date.now() - 2 * 3600000).toISOString() });
+    assert.equal(await card.locator(".updated").textContent().then((t) => t.trim()), "2 hr. ago");
+    // German
+    await page.evaluate(() => window.render({ scenario: "unplugged", theme: "light", width: 560,
+      config: { language: "de" } }));
+    assert.equal(await lockText(), "Abgeschlossen");
+    assert.equal(await card.locator(".updated").textContent().then((t) => t.trim()), "vor 5 Min.");
+    // without both entities there is nothing extra in the header
+    await page.evaluate(() => window.render({ scenario: "unplugged", theme: "light", width: 560,
+      config: { entities: { battery: "sensor.my_car_battery_level" } } }));
+    assert.equal(await card.locator(".lock").count(), 0);
+    assert.equal(await card.locator(".updated").count(), 0);
+    await page.evaluate(() => window.renderEditor({ scenario: "unplugged", theme: "light" }));
   });
 
   // 7b. Built-in vehicle drawings
@@ -299,6 +344,8 @@ try {
       battery: P + "battery_level",
       charging_power: P + "charging_power",
       charging_state: P + "charging_state",
+      lock: "lock.my_car_door_lock",
+      last_update: P + "last_update",
     });
     assert.equal(await page.locator("car-info-card .soc").textContent(), "35 %");
 
@@ -364,6 +411,8 @@ try {
         battery: P + "battery_level",
         charging_power: P + "charging_power",
         charging_state: P + "charging_state",
+        lock: "lock.my_car_door_lock",
+        last_update: P + "last_update",
       },
       values: ALL_STANDARD,
     });

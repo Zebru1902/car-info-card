@@ -65,6 +65,24 @@ export const PURPOSES = {
   oil_level: {
     match: (s) => has(s, /oil.?level|ölstand|oelstand|motoröl|motoroel|engine.?oil/) && !has(s, /change|wechsel|service/),
   },
+  // Central locking: a lock entity, a lock binary_sensor or a text sensor;
+  // not the charging cable lock, child lock, windows or boot
+  lock: {
+    match: (s) =>
+      (s.entity_id.startsWith("lock.") ||
+        (s.entity_id.startsWith("binary_sensor.") && dc(s) === "lock") ||
+        (s.entity_id.startsWith("sensor.") && has(s, /lock|verriegel|schloss/) &&
+          ["locked", "unlocked"].includes(String(s.state).toLowerCase()))) &&
+      !has(s, /cable|kabel|charg|lade|child|kinder|window|fenster|trunk|boot|kofferraum|bonnet|hood|haube|tank|fuel/),
+    prefer: (s) => s.entity_id.startsWith("lock."),
+  },
+  // When the car last sent data (not the end of charging or the next service)
+  last_update: {
+    match: (s) =>
+      dc(s) === "timestamp" &&
+      has(s, /last.?update|updated|last.?seen|last.?contact|data.?timestamp|aktualisier|zuletzt|letzte/) &&
+      !has(s, /charg|lade|service|inspection|inspektion|wartung|full|voll/),
+  },
   outside_temperature: {
     match: (s) =>
       (dc(s) === "temperature" || ["°C", "°F"].includes(unit(s))) &&
@@ -211,12 +229,16 @@ export function scanStandardValues(hass, ids, present = [], drive = "electric") 
 
 // Main entities of a device by its drive: battery and charging for electric
 // cars, fuel for combustion cars, both for hybrids
-export const MAIN_KEYS = ["battery", "fuel", "charging_power", "charging_state"];
+export const MAIN_KEYS = ["battery", "fuel", "charging_power", "charging_state", "lock", "last_update"];
 
 export function mainEntities(hass, ids) {
   const drive = detectDrive(hass, ids);
   const keys =
-    drive === "combustion" ? ["fuel"] : drive === "hybrid" ? MAIN_KEYS : ["battery", "charging_power", "charging_state"];
+    drive === "combustion"
+      ? ["fuel", "lock", "last_update"]
+      : drive === "hybrid"
+      ? MAIN_KEYS
+      : ["battery", "charging_power", "charging_state", "lock", "last_update"];
   const entities = {};
   for (const key of keys) {
     const found = suggestEntity(hass, key, ids);

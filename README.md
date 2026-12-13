@@ -5,7 +5,7 @@
 
 A Home Assistant dashboard card for cars – electric, plug-in hybrid or combustion: a generic car silhouette with a battery or fuel gauge in the middle. For electric cars the battery is split into 5 segments of 20 % each (red, orange, yellow, yellow-green, light green; all dark green when full), with a lightning bolt inside. The bolt is grey while the car is not charging and green while it charges; its pulse, glow and size follow the charging power. Any values you like (odometer, range, charging power, time to full, target temperature, …) are shown around the car.
 
-> Status: **0.4.4**, early version, in the default Marketplace catalog. Tested in a real Home Assistant with one electric car and one combustion car (two different integrations, all entities detected automatically); plug-in hybrids only with example data so far.
+> Status: **0.5.0**, early version, in the default Marketplace catalog. Tested in a real Home Assistant with one electric car and one combustion car (two different integrations, all entities detected automatically); plug-in hybrids only with example data so far.
 
 | Electric car, charging | Plug-in hybrid | Combustion car |
 |:---:|:---:|:---:|
@@ -19,6 +19,7 @@ A Home Assistant dashboard card for cars – electric, plug-in hybrid or combust
 - All segments turn dark green only when the battery is full, so 85 % never looks full
 - Combustion cars get a fuel gauge, plug-in hybrids a battery plus a fuel bar; the drive is detected automatically
 - Time to full as remaining time and clock time, e.g. "2 h 15 min · 16:45"
+- Optional at the top right: whether the car is locked, and how old the car data is (e.g. "5 min ago")
 - Charging bolt in 4 power levels (default limits 3.7 / 11 / 50 kW, configurable)
 - Works with any integration: all entities are assigned in the configuration
 - Values around the car: general information on the left, charging on the right; two columns below the car on narrow cards
@@ -103,6 +104,8 @@ values:
 | `entities.charging_power` | – | Charging power; W, kW and MW are converted |
 | `entities.charging_state` | – | Charging state (text sensor, or an on/off `binary_sensor` where "on" means charging); without it, power > 0 counts as charging |
 | `entities.plate` | – | Licence plate |
+| `entities.lock` | – | Central locking: a `lock` entity, a `binary_sensor` with device class `lock` (on = unlocked) or a sensor reporting `locked`/`unlocked`; shown at the top right |
+| `entities.last_update` | – | When the car data was last updated: a timestamp sensor, or any sensor of the car (then the time Home Assistant last received it); shown at the top right as e.g. "5 min ago" |
 | `drive` | `auto` | `electric`, `combustion` or `hybrid`; automatic: battery only = electric, fuel only = combustion, both = hybrid |
 | `fuel_capacity` | – | Tank size, needed when the fuel level is reported in litres or gallons |
 | `charging_states` | `[charging]` | States of `charging_state` that count as charging |
